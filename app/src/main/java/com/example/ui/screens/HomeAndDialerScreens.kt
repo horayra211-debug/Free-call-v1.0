@@ -186,7 +186,7 @@ fun HomeDashboardScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "MY FEE CALL ID · VIRTUAL",
+                            text = "MY FREE CALL ID · VIRTUAL",
                             style = MaterialTheme.typography.labelMedium,
                             color = palette.accentCyan,
                             fontWeight = FontWeight.Bold
@@ -218,19 +218,19 @@ fun HomeDashboardScreen(
                                 },
                                 modifier = Modifier.testTag("home_copy_id")
                             ) {
-                                Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy Fee Call ID", tint = palette.accentCyan)
+                                Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy Free Call ID", tint = palette.accentCyan)
                             }
                             IconButton(
                                 onClick = {
                                     val share = Intent(Intent.ACTION_SEND).apply {
                                         type = "text/plain"
-                                        putExtra(Intent.EXTRA_TEXT, "Talk free with me on Fee Call! ID: ${profile.feeCallId}")
+                                        putExtra(Intent.EXTRA_TEXT, "Talk free with me on Free Call! ID: ${profile.feeCallId}")
                                     }
-                                    context.startActivity(Intent.createChooser(share, "Share Fee Call ID"))
+                                    context.startActivity(Intent.createChooser(share, "Share Free Call ID"))
                                 },
                                 modifier = Modifier.testTag("home_share_id")
                             ) {
-                                Icon(Icons.Rounded.Share, contentDescription = "Share Fee Call ID", tint = palette.accentEmerald)
+                                Icon(Icons.Rounded.Share, contentDescription = "Share Free Call ID", tint = palette.accentEmerald)
                             }
                         }
                     }
@@ -258,7 +258,7 @@ fun HomeDashboardScreen(
                 trailingIcon = {
                     if (PhoneFormatter.isValidFeeCallId(searchQuery)) {
                         IconButton(onClick = { onCallFeeId(searchQuery.trim().uppercase(), "") }) {
-                            Icon(Icons.Rounded.Call, contentDescription = "Call Fee Call ID", tint = palette.accentEmerald)
+                            Icon(Icons.Rounded.Call, contentDescription = "Call Free Call ID", tint = palette.accentEmerald)
                         }
                     }
                 },
@@ -349,7 +349,7 @@ fun HomeDashboardScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text("Smart Dialer", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                            Text("Dial Fee Call ID or E.164 phone number", style = MaterialTheme.typography.labelMedium, color = palette.mutedText)
+                            Text("Dial Free Call ID or E.164 phone number", style = MaterialTheme.typography.labelMedium, color = palette.mutedText)
                         }
                     }
                     GlassStatusBadge(label = "DIAL", color = palette.accentCyan, dot = false)

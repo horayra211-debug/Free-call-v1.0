@@ -95,13 +95,13 @@ class FeeCallMessagingService : FirebaseMessagingService() {
             return when (type) {
                 "incoming_call" -> {
                     val sessionId = data["sessionId"]?.trim().orEmpty()
-                    val callerName = data["callerName"]?.trim().orEmpty().ifBlank { "Fee Call User" }.take(80)
+                    val callerName = data["callerName"]?.trim().orEmpty().ifBlank { "Free Call User" }.take(80)
                     val callerId = data["callerFeeCallId"]?.trim().orEmpty().ifBlank { "FC-UNKNOWN" }.take(24)
                     if (sessionId.isEmpty()) FcmCallEvent.Ignored
                     else FcmCallEvent.IncomingCall(sessionId, callerName, callerId)
                 }
                 "missed_call" -> {
-                    val callerName = data["callerName"]?.trim().orEmpty().ifBlank { "Fee Call User" }.take(80)
+                    val callerName = data["callerName"]?.trim().orEmpty().ifBlank { "Free Call User" }.take(80)
                     val callerTarget = data["callerTarget"]?.trim()
                         ?: data["callerFeeCallId"]?.trim().orEmpty().ifBlank { "Unknown" }
                     FcmCallEvent.MissedCall(callerName, callerTarget.take(32))

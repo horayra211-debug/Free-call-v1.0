@@ -46,13 +46,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.auth.attemptAutoSignIn
 import com.example.auth.authStateFlow
 import com.example.auth.getFirebaseAuthOrNull
 import com.example.auth.getFirebaseFirestoreOrNull
@@ -72,12 +70,12 @@ import com.example.ui.components.LiquidGlassBackdrop
 import com.example.ui.screens.AdminSubsidyDashboardScreen
 import com.example.ui.screens.AppToAppCallingScreen
 import com.example.ui.screens.AppToPhoneCallingScreen
-import com.example.ui.screens.AuthLoginScreen
 import com.example.ui.screens.CallOverlayScreen
 import com.example.ui.screens.ContactsScreen
 import com.example.ui.screens.FeeCallIdGenerationScreen
 import com.example.ui.screens.HomeDashboardScreen
 import com.example.ui.screens.OfflineNearbyCallingScreen
+import com.example.ui.screens.PhoneAuthFlowScreen
 import com.example.ui.screens.PrivacySecurityScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.RecentCallsScreen
@@ -137,9 +135,6 @@ private fun FeeCallRootApp() {
     val auth = remember(firebaseReady) { if (firebaseReady) getFirebaseAuthOrNull(context) else null }
     val authStateFlow = remember(auth) { auth?.authStateFlow() ?: flowOf<FirebaseUser?>(null) }
     val currentUser by authStateFlow.collectAsStateWithLifecycle(initialValue = auth?.currentUser)
-    val credentialManager = remember(context) {
-        runCatching { CredentialManager.create(context) }.getOrNull()
-    }
 
     var showSplash by remember { mutableStateOf(true) }
     var welcomeCompleted by remember { mutableStateOf(false) }
@@ -147,19 +142,8 @@ private fun FeeCallRootApp() {
 
     LaunchedEffect(auth) {
         delay(1000L)
-        if (auth == null) {
-            showSplash = false
-        } else if (auth.currentUser == null) {
-            attemptAutoSignIn(
-                context = context,
-                credentialManager = credentialManager,
-                scope = scope,
-                onAuthSuccess = { showSplash = false },
-                onUnauthenticated = { showSplash = false }
-            )
-        } else {
-            showSplash = false
-        }
+        // Firebase Phone Auth automatically restores returning user sessions via authStateFlow().
+        showSplash = false
     }
 
     FeeCallTheme(themeMode = themeMode) {
@@ -177,9 +161,9 @@ private fun FeeCallRootApp() {
                         }
                     )
                 } else {
-                    AuthLoginScreen(
-                        onAuthSuccess = { },
+                    PhoneAuthFlowScreen(
                         firebaseConfigured = auth != null,
+                        onAuthenticated = { },
                         onOpenOfflineNearby = { showOfflineNearby = true }
                     )
                 }
@@ -194,7 +178,7 @@ private fun FeeCallRootApp() {
                             scope.launch { themePrefs.setThemeMode(mode) }
                         },
                         onSignOut = {
-                            performSignOut(credentialManager, scope)
+                            performSignOut(scope)
                         }
                     )
                 }

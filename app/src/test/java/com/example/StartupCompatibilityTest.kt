@@ -6,10 +6,10 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
-import com.example.auth.attemptAutoSignIn
+import com.example.auth.PhoneAuthManager
+import com.example.auth.PhoneAuthUiState
 import com.example.auth.getFirebaseAuthOrNull
 import com.example.auth.isFirebaseAvailable
-import com.example.auth.onGoogleSignInClicked
 import com.example.auth.performSignOut
 import com.example.calling.ActiveCallService
 import com.example.calling.CallAudioManager
@@ -36,7 +36,7 @@ import org.robolectric.annotation.Config
 /**
  * Verifies cold startup, Android 12 (API 31) manifest compatibility,
  * and graceful degradation when Firebase (google-services.json), network,
- * Credential Manager, or the optional telecom gateway are unavailable.
+ * or the optional telecom gateway are unavailable.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [31])
@@ -59,35 +59,22 @@ class StartupCompatibilityTest {
     }
 
     @Test
-    fun `uninitialized firebase does not crash auto sign in or manual sign in`() {
+    fun `phone auth manager fails gracefully without crashing when firebase or activity is missing`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        // Ensure clean state without FirebaseApp if none exists in CI builds
         FirebaseApp.getApps(context).forEach { runCatching { it.delete() } }
 
         val scope = CoroutineScope(Dispatchers.Unconfined)
-        var unauthenticatedCalled = false
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = null,
-            scope = scope,
-            onAuthSuccess = { },
-            onUnauthenticated = { unauthenticatedCalled = true }
+        val manager = PhoneAuthManager(context, scope)
+        manager.sendOtp("+8801712345678")
+        val afterSend = manager.state.value
+        assertTrue(
+            "PhoneAuthManager must return PhoneEntry with clear error instead of crashing or faking OTP",
+            afterSend is PhoneAuthUiState.PhoneEntry && !afterSend.errorMessage.isNullOrBlank()
         )
-        assertTrue("attemptAutoSignIn should safely fall through to onUnauthenticated", unauthenticatedCalled)
-
-        var errorMessage: String? = null
-        onGoogleSignInClicked(
-            context = context,
-            credentialManager = null,
-            scope = scope,
-            onAuthSuccess = { },
-            onAuthError = { errorMessage = it }
-        )
-        assertNotNull("onGoogleSignInClicked should report a clear error instead of crashing", errorMessage)
+        manager.dispose()
 
         var signOutCompleted = false
         performSignOut(
-            credentialManager = null,
             scope = scope,
             onComplete = { signOutCompleted = true }
         )

@@ -146,15 +146,15 @@ class ProductionReadinessTest {
     }
 
     @Test
-    fun `auth helper resolves default web client id safely without hardcoding`() {
+    fun `firebase availability resolves firestore database id safely without hardcoding`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
-        val clientId = com.example.auth.resolveDefaultWebClientId(context)
+        val resId = context.resources.getIdentifier("firestore_database_id", "string", context.packageName)
+        val dbId = com.example.auth.resolveFirestoreDatabaseId(context)
         if (resId != 0) {
-            assertEquals(context.getString(resId).trim(), clientId)
-            assertTrue(clientId.isNotBlank())
+            assertEquals(context.getString(resId).trim(), dbId)
+            assertTrue(dbId.isNotBlank())
         } else {
-            assertEquals("", clientId)
+            assertEquals("", dbId)
         }
     }
 }

@@ -105,9 +105,9 @@ class NearbyMeshEngine(context: Context) {
                             ?.takeIf { it.startsWith("FC-") }
                             ?: "FC-LOCAL"
                         val peerName = try {
-                            device.name ?: "Nearby Fee Call Device"
+                            device.name ?: "Nearby Free Call Device"
                         } catch (_: SecurityException) {
-                            "Nearby Fee Call Device"
+                            "Nearby Free Call Device"
                         }
                         upsertPeer(
                             NearbyPeer(

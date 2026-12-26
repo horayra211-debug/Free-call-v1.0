@@ -379,7 +379,7 @@ class FeeCallViewModel(
             val res = repository.reserveUniqueFeeCallIdAndCreateProfile(candidate, cleanName)
             _isClaimingId.value = false
             res.onSuccess {
-                _feedbackMessage.value = "Your unique Fee Call ID $candidate is active!"
+                _feedbackMessage.value = "Your unique Free Call ID $candidate is active!"
             }.onFailure { err ->
                 _feedbackMessage.value = err.message ?: "Unable to claim ID. Try generating a new one."
                 regenerateFeeCallId()
@@ -458,10 +458,10 @@ class FeeCallViewModel(
         val normalized = rawId.trim().uppercase()
         if (!PhoneFormatter.isValidFeeCallId(normalized)) {
             _lookupResult.value = null
-            _lookupStatus.value = "Enter an 8-digit Fee Call ID (e.g. FC-82749163)"
+            _lookupStatus.value = "Enter an 8-digit Free Call ID (e.g. FC-82749163)"
             return
         }
-        _lookupStatus.value = "Searching Fee Call directory..."
+        _lookupStatus.value = "Searching Free Call directory..."
         viewModelScope.launch {
             repository.lookupFeeCallId(normalized)
                 .onSuccess { entry ->
@@ -586,16 +586,16 @@ class FeeCallViewModel(
 
     fun startAppToAppCall(feeCallId: String, displayNameHint: String = "") {
         val profile = (_profileState.value as? UiState.Success)?.data ?: run {
-            _feedbackMessage.value = "Please finish setting up your Fee Call ID first."
+            _feedbackMessage.value = "Please finish setting up your Free Call ID first."
             return
         }
         val cleanId = feeCallId.trim().uppercase()
         if (!PhoneFormatter.isValidFeeCallId(cleanId)) {
-            _feedbackMessage.value = "Invalid Fee Call ID format."
+            _feedbackMessage.value = "Invalid Free Call ID format."
             return
         }
         if (cleanId == profile.feeCallId) {
-            _feedbackMessage.value = "You cannot call your own Fee Call ID."
+            _feedbackMessage.value = "You cannot call your own Free Call ID."
             return
         }
         val quality = audioManager.inspectNetworkQuality()
@@ -629,7 +629,7 @@ class FeeCallViewModel(
             val lookup = repository.lookupFeeCallId(cleanId).getOrNull()
             if (lookup == null) {
                 _activeCall.update {
-                    it.copy(status = "UNAVAILABLE", statusMessage = "Fee Call ID $cleanId was not found in directory.")
+                    it.copy(status = "UNAVAILABLE", statusMessage = "Free Call ID $cleanId was not found in directory.")
                 }
                 repository.recordCallLog(
                     currentUserId,
@@ -856,7 +856,7 @@ class FeeCallViewModel(
             direction = "OUTGOING",
             status = "CONNECTING",
             statusMessage = "Connecting via ${config.activeProviderName} (Zero user charge)...",
-            callerIdDisplay = profile.verifiedPhoneNumber.ifBlank { "Fee Call Verified Trunk" }
+            callerIdDisplay = profile.verifiedPhoneNumber.ifBlank { "Free Call Verified Trunk" }
         )
 
         viewModelScope.launch {

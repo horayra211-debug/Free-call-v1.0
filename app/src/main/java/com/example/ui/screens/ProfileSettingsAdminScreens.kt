@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,12 +23,15 @@ import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
@@ -45,9 +49,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
+import com.example.auth.PhoneCountries
 import com.example.model.BlockedUserEntry
 import com.example.model.CallLogEntry
 import com.example.model.SpamReportEntry
@@ -74,6 +83,8 @@ fun ProfileScreen(
     onOpenAdmin: () -> Unit
 ) {
     val palette = LocalGlassPalette.current
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     var showNameDialog by remember { mutableStateOf(false) }
     var showPhoneDialog by remember { mutableStateOf(false) }
 
@@ -98,9 +109,43 @@ fun ProfileScreen(
                             Icon(Icons.Rounded.Edit, contentDescription = "Edit Name", tint = palette.accentCyan)
                         }
                     }
-                    Text(profile.email.ifBlank { "Google Account" }, style = MaterialTheme.typography.bodyMedium, color = palette.mutedText)
+                    val accountLabel = when {
+                        profile.verifiedPhoneNumber.isNotBlank() ->
+                            PhoneCountries.maskPhoneNumber(profile.verifiedPhoneNumber)
+                        profile.email.isNotBlank() -> profile.email
+                        else -> "Verified Mobile Account"
+                    }
+                    Text(accountLabel, style = MaterialTheme.typography.bodyMedium, color = palette.mutedText)
                     Spacer(modifier = Modifier.height(10.dp))
-                    GlassStatusBadge(label = profile.feeCallId, color = palette.accentCyan)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        GlassStatusBadge(label = profile.feeCallId, color = palette.accentCyan)
+                        IconButton(
+                            onClick = { clipboard.setText(AnnotatedString(profile.feeCallId)) },
+                            modifier = Modifier.testTag("profile_copy_id")
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy Free Call ID", tint = palette.accentCyan)
+                        }
+                        IconButton(
+                            onClick = {
+                                val share = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, "Talk free with me on Free Call! ID: ${profile.feeCallId}")
+                                }
+                                context.startActivity(Intent.createChooser(share, "Share Free Call ID"))
+                            },
+                            modifier = Modifier.testTag("profile_share_id")
+                        ) {
+                            Icon(Icons.Rounded.Share, contentDescription = "Share Free Call ID", tint = palette.accentEmerald)
+                        }
+                    }
+                    Text(
+                        text = "Free Call ID · Real phone number stays private",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.mutedText
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("ONLINE", "AWAY", "DND", "OFFLINE").forEach { st ->
@@ -303,6 +348,22 @@ fun SettingsScreen(
                         onClick = { onUpdateCallSettings(null, null, null, forwardingNum) },
                         modifier = Modifier.fillMaxWidth()
                     )
+                }
+            }
+        }
+        item {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Info, contentDescription = null, tint = palette.accentCyan)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text("Free Call · v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Text(
+                            "Talk Free. Connect Everywhere. Secured with Firebase Phone Auth & private Free Call IDs.",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.mutedText
+                        )
+                    }
                 }
             }
         }

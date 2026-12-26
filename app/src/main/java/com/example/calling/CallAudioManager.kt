@@ -58,7 +58,7 @@ class CallAudioManager(private val context: Context) {
                     "Missed Calls",
                     NotificationManager.IMPORTANCE_DEFAULT
                 ).apply {
-                    description = "Alerts when you miss an incoming Fee Call"
+                    description = "Alerts when you miss an incoming Free Call"
                     enableVibration(true)
                 }
                 manager.createNotificationChannel(incomingChannel)
@@ -147,7 +147,7 @@ class CallAudioManager(private val context: Context) {
         if (!canPostNotifications()) return
         val notification = NotificationCompat.Builder(appContext, callsChannelId)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Incoming Fee Call")
+            .setContentTitle("Incoming Free Call")
             .setContentText("$callerName ($feeCallId) · Free HD Voice")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_CALL)
@@ -160,7 +160,7 @@ class CallAudioManager(private val context: Context) {
         if (!canPostNotifications()) return
         val notification = NotificationCompat.Builder(appContext, missedChannelId)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Missed Fee Call")
+            .setContentTitle("Missed Free Call")
             .setContentText("Missed call from $callerName ($callerTarget)")
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)

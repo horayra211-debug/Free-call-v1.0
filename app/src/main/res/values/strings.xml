@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Fee Call</string>
+    <string name="app_name">Free Call</string>
     <string name="app_tagline">Talk Free. Connect Everywhere.</string>
     <string name="notification_channel_calls">Incoming &amp; Active Calls</string>
-    <string name="notification_channel_calls_desc">Alerts for incoming Fee Call voice calls and ongoing call controls</string>
-    <string name="error_auth_missing">Please sign in with Google to continue.</string>
+    <string name="notification_channel_calls_desc">Alerts for incoming Free Call voice calls and ongoing call controls</string>
+    <string name="error_auth_missing">Please verify your mobile number to continue.</string>
     <string name="error_network_unavailable">Network unavailable. Try Offline Nearby Calling for devices close to you.</string>
-    <string name="label_virtual_id_disclaimer">Your Fee Call ID is a free virtual app identifier, not a real SIM or telephone number.</string>
+    <string name="label_virtual_id_disclaimer">Your Free Call ID is a free virtual app identifier, not a real SIM or telephone number.</string>
     <string name="label_subsidy_unavailable">PSTN Subsidy Unavailable</string>
     <string name="label_subsidy_unavailable_desc">External phone calls are funded by sponsors and the platform owner. Calls pause automatically when funding or a SIP trunk gateway is unavailable.</string>
     <string name="label_nearby_disclaimer">Offline Nearby Calling uses Bluetooth LE &amp; Wi-Fi Direct between compatible devices in local range (no internet required).</string>

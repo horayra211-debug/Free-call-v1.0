@@ -131,7 +131,7 @@ fun AppToAppCallingScreen(
         item {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Find User by Fee Call ID", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text("Find User by Free Call ID", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                     OutlinedTextField(
                         value = targetId,
                         onValueChange = { targetId = it.uppercase() },
@@ -471,7 +471,7 @@ fun OfflineNearbyCallingScreen(
             item {
                 GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 18.dp) {
                     Text(
-                        text = "No Fee Call devices detected nearby yet. Enable Bluetooth & Wi-Fi Direct on another compatible device within range and tap Scan.",
+                        text = "No Free Call devices detected nearby yet. Enable Bluetooth & Wi-Fi Direct on another compatible device within range and tap Scan.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.mutedText
                     )

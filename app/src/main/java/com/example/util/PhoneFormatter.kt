@@ -76,7 +76,7 @@ object PhoneFormatter {
                 lineType = "",
                 countryName = "",
                 valid = false,
-                message = "Enter a Fee Call ID (FC-XXXXXXXX) or phone number"
+                message = "Enter a Free Call ID (FC-XXXXXXXX) or phone number"
             )
         }
         if (trimmed.startsWith("FC")) {
@@ -98,7 +98,7 @@ object PhoneFormatter {
                     lineType = "Incomplete ID",
                     countryName = "",
                     valid = false,
-                    message = "Fee Call ID must be 8 digits (e.g. FC-82749163)"
+                    message = "Free Call ID must be 8 digits (e.g. FC-82749163)"
                 )
             }
         }

@@ -118,7 +118,7 @@ class FeeCallIntegrationTest {
     @Test
     fun `manifest declares ActiveCallService with microphone foreground service type`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        assertEquals("Fee Call", context.getString(R.string.app_name))
+        assertEquals("Free Call", context.getString(R.string.app_name))
 
         val serviceInfo = context.packageManager.getServiceInfo(
             android.content.ComponentName(context, ActiveCallService::class.java),

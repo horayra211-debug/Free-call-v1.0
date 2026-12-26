@@ -36,10 +36,11 @@ class FeeCallRepository(
 
     private fun requireUserId(): String =
         auth.currentUser?.uid
-            ?: throw IllegalStateException("User must be signed in with Google before accessing Fee Call.")
+            ?: throw IllegalStateException("User must verify their mobile number before accessing Free Call.")
 
     fun currentEmail(): String = auth.currentUser?.email ?: ""
-    fun currentDisplayName(): String = auth.currentUser?.displayName ?: "Fee Call User"
+    fun currentPhoneNumber(): String = auth.currentUser?.phoneNumber ?: ""
+    fun currentDisplayName(): String = auth.currentUser?.displayName?.takeIf { it.isNotBlank() } ?: "Free Call User"
     fun currentPhotoUrl(): String = auth.currentUser?.photoUrl?.toString() ?: ""
 
     suspend fun checkIsAdmin(uid: String): Boolean {
@@ -70,7 +71,7 @@ class FeeCallRepository(
         val path = "feecall_ids/$feeCallId"
         return try {
             requireUserId()
-            require(PhoneFormatter.isValidFeeCallId(feeCallId)) { "Invalid Fee Call ID format" }
+            require(PhoneFormatter.isValidFeeCallId(feeCallId)) { "Invalid Free Call ID format" }
             val snap = db.collection("feecall_ids").document(feeCallId).get().await()
             Result.success(!snap.exists())
         } catch (e: CancellationException) {
@@ -86,14 +87,16 @@ class FeeCallRepository(
         displayName: String
     ): Result<UserProfile> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
-        val cleanName = displayName.trim().ifEmpty { "Fee Call User" }.take(80)
+        val cleanName = displayName.trim().ifEmpty { "Free Call User" }.take(80)
         val cleanEmail = currentEmail().take(160)
+        val cleanPhone = currentPhoneNumber().take(24)
         val cleanPhoto = currentPhotoUrl().take(500)
+        val phoneStatus = if (cleanPhone.isNotBlank()) "VERIFIED" else "NONE"
         val userRef = db.collection("users").document(uid)
         val idRef = db.collection("feecall_ids").document(feeCallId)
 
         return try {
-            require(PhoneFormatter.isValidFeeCallId(feeCallId)) { "Invalid Fee Call ID format" }
+            require(PhoneFormatter.isValidFeeCallId(feeCallId)) { "Invalid Free Call ID format" }
             db.runTransaction { tx ->
                 val existingUser = tx.get(userRef)
                 if (existingUser.exists()) {
@@ -103,6 +106,7 @@ class FeeCallRepository(
                 if (existingId.exists()) {
                     throw IllegalStateException("ID $feeCallId is already claimed. Generating a fresh ID.")
                 }
+                // Public directory intentionally excludes real mobile numbers to protect user privacy.
                 val directoryPayload = mutableMapOf<String, Any>(
                     "ownerUid" to uid,
                     "feeCallId" to feeCallId,
@@ -119,7 +123,7 @@ class FeeCallRepository(
                     "displayName" to cleanName,
                     "feeCallId" to feeCallId,
                     "onlineStatus" to "ONLINE",
-                    "verifiedPhoneStatus" to "NONE",
+                    "verifiedPhoneStatus" to phoneStatus,
                     "callForwardingEnabled" to false,
                     "callWaitingEnabled" to true,
                     "hdAudioEnabled" to true,
@@ -129,6 +133,7 @@ class FeeCallRepository(
                     "updatedAt" to FieldValue.serverTimestamp()
                 ).apply {
                     if (cleanEmail.isNotBlank()) put("email", cleanEmail)
+                    if (cleanPhone.isNotBlank()) put("verifiedPhoneNumber", cleanPhone)
                     if (cleanPhoto.isNotBlank()) put("photoUrl", cleanPhoto)
                 }
 
@@ -143,7 +148,9 @@ class FeeCallRepository(
                     displayName = cleanName,
                     email = cleanEmail,
                     photoUrl = cleanPhoto,
-                    feeCallId = feeCallId
+                    feeCallId = feeCallId,
+                    verifiedPhoneNumber = cleanPhone,
+                    verifiedPhoneStatus = phoneStatus
                 )
             Result.success(created)
         } catch (e: CancellationException) {
@@ -190,7 +197,7 @@ class FeeCallRepository(
         val path = "feecall_ids/$normalized"
         return try {
             requireUserId()
-            require(PhoneFormatter.isValidFeeCallId(normalized)) { "Fee Call ID must be FC- followed by 8 digits" }
+            require(PhoneFormatter.isValidFeeCallId(normalized)) { "Free Call ID must be FC- followed by 8 digits" }
             val snap = db.collection("feecall_ids").document(normalized).get().await()
             val entry = if (snap.exists()) snap.toObject(FeeCallDirectoryEntry::class.java, estimate) else null
             Result.success(entry)

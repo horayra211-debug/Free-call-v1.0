@@ -36,7 +36,7 @@ class ActiveCallService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START, ACTION_UPDATE -> {
-                val peerName = intent.getStringExtra(EXTRA_PEER_NAME).orEmpty().ifBlank { "Fee Call" }
+                val peerName = intent.getStringExtra(EXTRA_PEER_NAME).orEmpty().ifBlank { "Free Call" }
                 val modeLabel = intent.getStringExtra(EXTRA_MODE_LABEL).orEmpty().ifBlank { "HD Voice" }
                 val notification = buildOngoingNotification(peerName, modeLabel)
                 try {

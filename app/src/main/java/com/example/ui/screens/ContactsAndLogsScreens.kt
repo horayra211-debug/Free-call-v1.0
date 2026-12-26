@@ -132,7 +132,7 @@ fun ContactsScreen(
                         Text("No contacts yet", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            "Add a friend by their unique Fee Call ID (FC-XXXXXXXX) or an E.164 phone number.",
+                            "Add a friend by their unique Free Call ID (FC-XXXXXXXX) or an E.164 phone number.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = palette.mutedText
                         )
@@ -261,7 +261,7 @@ private fun AddContactDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true)
-                OutlinedTextField(value = fcId, onValueChange = { fcId = it.uppercase() }, label = { Text("Fee Call ID (FC-XXXXXXXX)") }, singleLine = true)
+                OutlinedTextField(value = fcId, onValueChange = { fcId = it.uppercase() }, label = { Text("Free Call ID (FC-XXXXXXXX)") }, singleLine = true)
                 OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Phone (+880... or E.164)") }, singleLine = true)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = fav, onCheckedChange = { fav = it })

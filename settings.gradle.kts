@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Fee Call"
+rootProject.name = "Free Call"
 
 include(":app")
