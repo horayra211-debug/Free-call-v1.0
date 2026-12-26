@@ -31,13 +31,22 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Setup Gradle (with caching)
+      - name: Setup Gradle 9.3.1 (with caching)
         uses: gradle/actions/setup-gradle@v4
         with:
+          gradle-version: "9.3.1"
           gradle-home-cache-cleanup: true
 
-      - name: Ensure gradlew is executable
-        run: chmod +x gradlew
+      - name: Resolve Gradle command (handles missing gradlew)
+        run: |
+          if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            chmod +x gradlew
+            echo "GRADLE_CMD=./gradlew" >> "$GITHUB_ENV"
+            echo "Using repository gradlew wrapper"
+          else
+            echo "GRADLE_CMD=gradle" >> "$GITHUB_ENV"
+            echo "gradlew not present in repo; using setup-gradle 9.3.1 directly"
+          fi
 
       - name: Prepare debug keystore for CI
         env:
@@ -82,7 +91,7 @@ jobs:
           fi
 
       - name: Run local JVM / Robolectric unit tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+        run: ${{ env.GRADLE_CMD }} :app:testDebugUnitTest --stacktrace
 
       - name: Upload unit test report
         if: always()
@@ -94,7 +103,7 @@ jobs:
           retention-days: 14
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: ${{ env.GRADLE_CMD }} :app:assembleDebug --stacktrace
 
       - name: Verify app-debug.apk artifact
         run: |
@@ -163,13 +172,22 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Setup Gradle (with caching)
+      - name: Setup Gradle 9.3.1 (with caching)
         uses: gradle/actions/setup-gradle@v4
         with:
+          gradle-version: "9.3.1"
           gradle-home-cache-cleanup: true
 
-      - name: Ensure gradlew is executable
-        run: chmod +x gradlew
+      - name: Resolve Gradle command (handles missing gradlew)
+        run: |
+          if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            chmod +x gradlew
+            echo "GRADLE_CMD=./gradlew" >> "$GITHUB_ENV"
+            echo "Using repository gradlew wrapper"
+          else
+            echo "GRADLE_CMD=gradle" >> "$GITHUB_ENV"
+            echo "gradlew not present in repo; using setup-gradle 9.3.1 directly"
+          fi
 
       - name: Decode release signing keystore and config
         env:
@@ -199,7 +217,7 @@ jobs:
           KEYSTORE_PATH: ${{ runner.temp }}/upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:bundleRelease --stacktrace
+        run: ${{ env.GRADLE_CMD }} :app:bundleRelease --stacktrace
 
       - name: Upload Release AAB
         uses: actions/upload-artifact@v4
