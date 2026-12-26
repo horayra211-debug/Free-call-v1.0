@@ -1,0 +1,439 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Security Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidFeeCallId(id) {
+      return id is string && id.matches('^FC-[0-9]{8}$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        ('email' in request.auth.token &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email == 'horayra211@gmail.com' &&
+          request.auth.token.email_verified == true)
+      );
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        isValidFeeCallId(data.feeCallId) &&
+        data.onlineStatus in ['ONLINE', 'AWAY', 'DND', 'OFFLINE'] &&
+        (!('verifiedPhoneNumber' in data) || (data.verifiedPhoneNumber is string && data.verifiedPhoneNumber.size() <= 24)) &&
+        (!('verifiedPhoneStatus' in data) || data.verifiedPhoneStatus in ['NONE', 'PENDING', 'VERIFIED']) &&
+        (!('callForwardingNumber' in data) || (data.callForwardingNumber is string && data.callForwardingNumber.size() <= 24)) &&
+        (!('callForwardingEnabled' in data) || data.callForwardingEnabled is bool) &&
+        (!('callWaitingEnabled' in data) || data.callWaitingEnabled is bool) &&
+        (!('hdAudioEnabled' in data) || data.hdAudioEnabled is bool) &&
+        (!('dailyPstnMinutesUsed' in data) || (data.dailyPstnMinutesUsed is int && data.dailyPstnMinutesUsed >= 0 && data.dailyPstnMinutesUsed <= 1440)) &&
+        (!('preferredTheme' in data) || data.preferredTheme in ['SYSTEM', 'DARK', 'LIGHT']) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFeeCallDirectory(data, docId) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.feeCallId == docId &&
+        isValidFeeCallId(data.feeCallId) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500)) &&
+        data.onlineStatus in ['ONLINE', 'AWAY', 'DND', 'OFFLINE'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidContact(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('feeCallId' in data) || (data.feeCallId is string && data.feeCallId.size() <= 16)) &&
+        (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 24)) &&
+        (!('countryCode' in data) || (data.countryCode is string && data.countryCode.size() <= 8)) &&
+        data.favorite is bool &&
+        data.contactType in ['FEE_CALL', 'PHONE', 'HYBRID'] &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 200)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCallLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.peerName is string && data.peerName.size() >= 1 && data.peerName.size() <= 80 &&
+        data.peerTarget is string && data.peerTarget.size() >= 1 && data.peerTarget.size() <= 64 &&
+        data.callMode in ['APP_TO_APP', 'PSTN_LOCAL', 'PSTN_INTERNATIONAL', 'OFFLINE_NEARBY'] &&
+        data.direction in ['OUTGOING', 'INCOMING', 'MISSED'] &&
+        data.outcome in ['COMPLETED', 'MISSED', 'DECLINED', 'BUSY', 'FAILED', 'UNREACHABLE', 'SUBSIDY_UNAVAILABLE'] &&
+        data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+        (!('qualityLabel' in data) || (data.qualityLabel is string && data.qualityLabel.size() <= 32)) &&
+        (!('subsidyCostUsd' in data) || (data.subsidyCostUsd is number && data.subsidyCostUsd >= 0 && data.subsidyCostUsd <= 500)) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidBlockedUser(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.blockedTarget is string && data.blockedTarget.size() >= 1 && data.blockedTarget.size() <= 64 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('reason' in data) || (data.reason is string && data.reason.size() <= 200)) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidCallSession(data) {
+      return data.callerUid is string && data.callerUid.size() >= 1 && data.callerUid.size() <= 128 &&
+        data.calleeUid is string && data.calleeUid.size() >= 1 && data.calleeUid.size() <= 128 &&
+        isValidFeeCallId(data.callerFeeCallId) &&
+        isValidFeeCallId(data.calleeFeeCallId) &&
+        data.callerName is string && data.callerName.size() >= 1 && data.callerName.size() <= 80 &&
+        data.calleeName is string && data.calleeName.size() >= 1 && data.calleeName.size() <= 80 &&
+        data.participantUids is list && data.participantUids.size() == 2 &&
+        (data.participantUids[0] is string && data.participantUids[1] is string) &&
+        data.callMode == 'APP_TO_APP' &&
+        data.status in ['RINGING', 'ACCEPTED', 'DECLINED', 'ENDED', 'MISSED', 'BUSY'] &&
+        (!('offerSdp' in data) || (data.offerSdp is string && data.offerSdp.size() <= 32000)) &&
+        (!('answerSdp' in data) || (data.answerSdp is string && data.answerSdp.size() <= 32000)) &&
+        (!('durationSeconds' in data) || (data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400)) &&
+        (!('qualityScore' in data) || (data.qualityScore is int && data.qualityScore >= 0 && data.qualityScore <= 100)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidIceCandidate(data) {
+      return data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+        data.participantUids is list && data.participantUids.size() == 2 &&
+        (data.participantUids[0] is string && data.participantUids[1] is string) &&
+        data.sdpMid is string && data.sdpMid.size() <= 64 &&
+        data.sdpMLineIndex is int && data.sdpMLineIndex >= 0 && data.sdpMLineIndex <= 16 &&
+        data.candidate is string && data.candidate.size() >= 1 && data.candidate.size() <= 4096 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidSpamReport(data) {
+      return data.reporterUid is string && data.reporterUid.size() >= 1 && data.reporterUid.size() <= 128 &&
+        data.targetIdentifier is string && data.targetIdentifier.size() >= 1 && data.targetIdentifier.size() <= 64 &&
+        data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 240 &&
+        data.status in ['OPEN', 'REVIEWED', 'RESOLVED'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidSubsidyConfig(data) {
+      return data.pstnEnabled is bool &&
+        data.internationalEnabled is bool &&
+        data.dailyBudgetUsd is number && data.dailyBudgetUsd >= 0 && data.dailyBudgetUsd <= 1000000 &&
+        data.dailySpentUsd is number && data.dailySpentUsd >= 0 && data.dailySpentUsd <= 1000000 &&
+        data.monthlyBudgetUsd is number && data.monthlyBudgetUsd >= 0 && data.monthlyBudgetUsd <= 10000000 &&
+        data.monthlySpentUsd is number && data.monthlySpentUsd >= 0 && data.monthlySpentUsd <= 10000000 &&
+        data.perUserDailyMinuteCap is int && data.perUserDailyMinuteCap >= 0 && data.perUserDailyMinuteCap <= 1440 &&
+        data.activeProviderName is string && data.activeProviderName.size() <= 80 &&
+        data.gatewayStatus in ['NOT_CONFIGURED', 'ONLINE', 'DEGRADED', 'PAUSED'] &&
+        data.fraudProtectionActive is bool &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSponsor(data) {
+      return data.sponsorName is string && data.sponsorName.size() >= 1 && data.sponsorName.size() <= 80 &&
+        data.pledgedAmountUsd is number && data.pledgedAmountUsd >= 0 && data.pledgedAmountUsd <= 10000000 &&
+        data.remainingAmountUsd is number && data.remainingAmountUsd >= 0 && data.remainingAmountUsd <= 10000000 &&
+        data.regionScope is string && data.regionScope.size() >= 1 && data.regionScope.size() <= 80 &&
+        data.active is bool &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTelecomProvider(data) {
+      return data.providerName is string && data.providerName.size() >= 1 && data.providerName.size() <= 80 &&
+        data.protocol in ['SIP_TLS', 'FREESWITCH_ESL', 'ASTERISK_ARI'] &&
+        data.regionCoverage is string && data.regionCoverage.size() >= 1 && data.regionCoverage.size() <= 120 &&
+        data.ratePerMinuteUsd is number && data.ratePerMinuteUsd >= 0 && data.ratePerMinuteUsd <= 50 &&
+        data.healthStatus in ['UNCONFIGURED', 'HEALTHY', 'DEGRADED', 'OFFLINE'] &&
+        data.active is bool &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Match Rules ---
+
+    // Admin membership documents: read self only; client writes forbidden
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    // Private User Profiles (contains email, phone preferences)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'displayName', 'feeCallId', 'onlineStatus', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'email', 'photoUrl', 'feeCallId', 'onlineStatus',
+          'verifiedPhoneNumber', 'verifiedPhoneStatus', 'callForwardingNumber',
+          'callForwardingEnabled', 'callWaitingEnabled', 'hdAudioEnabled',
+          'dailyPstnMinutesUsed', 'preferredTheme', 'createdAt', 'updatedAt'
+        ]);
+
+      allow update: if isValidUserProfile(incoming()) && isValidId(userId) && (
+        isAdmin() ||
+        (isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().feeCallId == existing().feeCallId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'photoUrl', 'onlineStatus', 'verifiedPhoneNumber',
+            'verifiedPhoneStatus', 'callForwardingNumber', 'callForwardingEnabled',
+            'callWaitingEnabled', 'hdAudioEnabled', 'preferredTheme', 'updatedAt'
+          ]))
+      );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // User Contacts subcollection
+      match /contacts/{contactId} {
+        allow get: if isValidId(userId) && isValidId(contactId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(contactId) &&
+          isOwner(userId) &&
+          isValidContact(incoming()) &&
+          incoming().userId == userId &&
+          incoming().keys().hasAll(['userId', 'displayName', 'favorite', 'contactType', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'displayName', 'feeCallId', 'phoneNumber', 'countryCode',
+            'favorite', 'contactType', 'notes', 'createdAt', 'updatedAt'
+          ]);
+
+        allow update: if isValidContact(incoming()) && isValidId(userId) && isValidId(contactId) &&
+          isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'feeCallId', 'phoneNumber', 'countryCode',
+            'favorite', 'contactType', 'notes', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(contactId) && isOwner(userId);
+      }
+
+      // User Call Logs subcollection
+      match /call_logs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(logId) &&
+          isOwner(userId) &&
+          isValidCallLog(incoming()) &&
+          incoming().userId == userId &&
+          incoming().keys().hasAll([
+            'userId', 'peerName', 'peerTarget', 'callMode', 'direction',
+            'outcome', 'durationSeconds', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'peerName', 'peerTarget', 'callMode', 'direction',
+            'outcome', 'durationSeconds', 'qualityLabel', 'subsidyCostUsd', 'createdAt'
+          ]);
+
+        allow update: if isValidCallLog(incoming()) && isValidId(userId) && isValidId(logId) &&
+          isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['outcome', 'durationSeconds', 'qualityLabel']);
+
+        allow delete: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+      }
+
+      // User Blocked list subcollection
+      match /blocked/{blockedId} {
+        allow get: if isValidId(userId) && isValidId(blockedId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(blockedId) &&
+          isOwner(userId) &&
+          isValidBlockedUser(incoming()) &&
+          incoming().userId == userId &&
+          incoming().keys().hasAll(['userId', 'blockedTarget', 'displayName', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'blockedTarget', 'displayName', 'reason', 'createdAt']);
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(blockedId) && isOwner(userId);
+      }
+    }
+
+    // Minimal non-PII virtual ID directory (exact get lookup for calling/search, enforces unique ID)
+    match /feecall_ids/{feeCallId} {
+      allow get: if isSignedIn() && isValidFeeCallId(feeCallId);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+        isValidFeeCallId(feeCallId) &&
+        isValidFeeCallDirectory(incoming(), feeCallId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().keys().hasAll(['ownerUid', 'feeCallId', 'displayName', 'onlineStatus', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerUid', 'feeCallId', 'displayName', 'avatarUrl', 'onlineStatus', 'createdAt', 'updatedAt']);
+
+      allow update: if isValidFeeCallId(feeCallId) && isValidFeeCallDirectory(incoming(), feeCallId) && (
+        isAdmin() ||
+        (isSignedIn() &&
+          existing().ownerUid == request.auth.uid &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().feeCallId == existing().feeCallId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarUrl', 'onlineStatus', 'updatedAt']))
+      );
+
+      allow delete: if isValidFeeCallId(feeCallId) && (
+        isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid)
+      );
+    }
+
+    // Real-time App-to-App Call Signaling Sessions
+    match /calls/{callId} {
+      allow get: if isSignedIn() && isValidId(callId) &&
+        (request.auth.uid in existing().participantUids || isAdmin());
+      allow list: if isSignedIn() &&
+        (request.auth.uid in resource.data.participantUids || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(callId) &&
+        isValidCallSession(incoming()) &&
+        incoming().callerUid == request.auth.uid &&
+        request.auth.uid in incoming().participantUids &&
+        incoming().status == 'RINGING' &&
+        incoming().keys().hasAll([
+          'callerUid', 'calleeUid', 'callerFeeCallId', 'calleeFeeCallId',
+          'callerName', 'calleeName', 'participantUids', 'callMode',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'callerUid', 'calleeUid', 'callerFeeCallId', 'calleeFeeCallId',
+          'callerName', 'calleeName', 'participantUids', 'callMode',
+          'status', 'offerSdp', 'answerSdp', 'durationSeconds', 'qualityScore',
+          'createdAt', 'updatedAt'
+        ]);
+
+      allow update: if isValidCallSession(incoming()) && isSignedIn() && isValidId(callId) && (
+        isAdmin() ||
+        (request.auth.uid in existing().participantUids &&
+          !(existing().status in ['ENDED', 'DECLINED', 'MISSED']) &&
+          incoming().callerUid == existing().callerUid &&
+          incoming().calleeUid == existing().calleeUid &&
+          incoming().callerFeeCallId == existing().callerFeeCallId &&
+          incoming().calleeFeeCallId == existing().calleeFeeCallId &&
+          incoming().participantUids == existing().participantUids &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'offerSdp', 'answerSdp', 'durationSeconds', 'qualityScore', 'updatedAt'
+          ]))
+      );
+
+      allow delete: if isValidId(callId) && (isAdmin() || (isSignedIn() && existing().callerUid == request.auth.uid));
+
+      // ICE Candidates subcollection
+      match /candidates/{candidateId} {
+        allow get: if isValidId(callId) && isValidId(candidateId) && isSignedIn() &&
+          (request.auth.uid in existing().participantUids || isAdmin());
+        allow list: if isSignedIn() &&
+          (request.auth.uid in resource.data.participantUids || isAdmin());
+
+        allow create: if isValidId(callId) && isValidId(candidateId) && isSignedIn() &&
+          isValidIceCandidate(incoming()) &&
+          incoming().senderUid == request.auth.uid &&
+          request.auth.uid in incoming().participantUids &&
+          incoming().keys().hasAll(['senderUid', 'participantUids', 'sdpMid', 'sdpMLineIndex', 'candidate', 'createdAt']) &&
+          incoming().keys().hasOnly(['senderUid', 'participantUids', 'sdpMid', 'sdpMLineIndex', 'candidate', 'createdAt']) &&
+          exists(/databases/$(database)/documents/calls/$(callId));
+
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // Spam & Abuse Reports
+    match /spam_reports/{reportId} {
+      allow get: if isValidId(reportId) && (isAdmin() || (isSignedIn() && existing().reporterUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.reporterUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+        isValidId(reportId) &&
+        isValidSpamReport(incoming()) &&
+        incoming().reporterUid == request.auth.uid &&
+        incoming().status == 'OPEN' &&
+        incoming().keys().hasAll(['reporterUid', 'targetIdentifier', 'reason', 'status', 'createdAt']) &&
+        incoming().keys().hasOnly(['reporterUid', 'targetIdentifier', 'reason', 'status', 'createdAt']);
+
+      allow update: if isValidSpamReport(incoming()) && isAdmin() && isValidId(reportId) &&
+        incoming().reporterUid == existing().reporterUid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // Centralized Subsidy Config (read-only status for signed-in users, admin-only write)
+    match /system_config/{configId} {
+      allow get: if (isSignedIn() && configId == 'subsidy') || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(configId) && isValidSubsidyConfig(incoming()) &&
+        incoming().keys().hasAll([
+          'pstnEnabled', 'internationalEnabled', 'dailyBudgetUsd', 'dailySpentUsd',
+          'monthlyBudgetUsd', 'monthlySpentUsd', 'perUserDailyMinuteCap',
+          'activeProviderName', 'gatewayStatus', 'fraudProtectionActive', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'pstnEnabled', 'internationalEnabled', 'dailyBudgetUsd', 'dailySpentUsd',
+          'monthlyBudgetUsd', 'monthlySpentUsd', 'perUserDailyMinuteCap',
+          'activeProviderName', 'gatewayStatus', 'fraudProtectionActive', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Sponsor Funding Records (admin only)
+    match /sponsors/{sponsorId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(sponsorId) && isValidSponsor(incoming()) &&
+        incoming().keys().hasAll(['sponsorName', 'pledgedAmountUsd', 'remainingAmountUsd', 'regionScope', 'active', 'updatedAt']) &&
+        incoming().keys().hasOnly(['sponsorName', 'pledgedAmountUsd', 'remainingAmountUsd', 'regionScope', 'active', 'updatedAt']);
+      allow delete: if isValidId(sponsorId) && isAdmin();
+    }
+
+    // Telecom / SIP Trunk Providers (admin only, no secrets stored)
+    match /telecom_providers/{providerId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(providerId) && isValidTelecomProvider(incoming()) &&
+        incoming().keys().hasAll(['providerName', 'protocol', 'regionCoverage', 'ratePerMinuteUsd', 'healthStatus', 'active', 'updatedAt']) &&
+        incoming().keys().hasOnly(['providerName', 'protocol', 'regionCoverage', 'ratePerMinuteUsd', 'healthStatus', 'active', 'updatedAt']);
+      allow delete: if isValidId(providerId) && isAdmin();
+    }
+  }
+}

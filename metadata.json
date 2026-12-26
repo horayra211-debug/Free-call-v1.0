@@ -1,0 +1,6 @@
+{
+  "name": "Fee Call",
+  "description": "Talk Free. Connect Everywhere. Free app-to-app calling, subsidized PSTN/SIP calling, unique virtual Fee Call IDs, and offline nearby calling.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

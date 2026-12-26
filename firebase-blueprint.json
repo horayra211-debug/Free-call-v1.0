@@ -1,0 +1,204 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Fee Call user profile, virtual ID, verified telecom number, and call preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "feeCallId": { "type": "string", "description": "Unique virtual ID formatted FC-XXXXXXXX." },
+        "onlineStatus": { "type": "string", "enum": ["ONLINE", "AWAY", "DND", "OFFLINE"] },
+        "verifiedPhoneNumber": { "type": "string", "description": "Optional verified E.164 telecom number." },
+        "verifiedPhoneStatus": { "type": "string", "enum": ["NONE", "PENDING", "VERIFIED"] },
+        "callForwardingNumber": { "type": "string" },
+        "callForwardingEnabled": { "type": "boolean" },
+        "callWaitingEnabled": { "type": "boolean" },
+        "hdAudioEnabled": { "type": "boolean" },
+        "dailyPstnMinutesUsed": { "type": "integer" },
+        "preferredTheme": { "type": "string", "enum": ["SYSTEM", "DARK", "LIGHT"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "displayName", "feeCallId", "onlineStatus", "createdAt", "updatedAt"]
+    },
+    "FeeCallDirectory": {
+      "title": "FeeCallDirectory",
+      "description": "Minimal non-PII lookup record guaranteeing global uniqueness of FC-XXXXXXXX IDs.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "feeCallId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "onlineStatus": { "type": "string", "enum": ["ONLINE", "AWAY", "DND", "OFFLINE"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "feeCallId", "displayName", "onlineStatus", "createdAt", "updatedAt"]
+    },
+    "Contact": {
+      "title": "Contact",
+      "description": "User's saved Fee Call or E.164 phone contact.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "feeCallId": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "countryCode": { "type": "string" },
+        "favorite": { "type": "boolean" },
+        "contactType": { "type": "string", "enum": ["FEE_CALL", "PHONE", "HYBRID"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "favorite", "contactType", "createdAt", "updatedAt"]
+    },
+    "CallLog": {
+      "title": "CallLog",
+      "description": "Privacy-friendly call history record for App-to-App, PSTN, and Offline Nearby calls.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "peerName": { "type": "string" },
+        "peerTarget": { "type": "string" },
+        "callMode": { "type": "string", "enum": ["APP_TO_APP", "PSTN_LOCAL", "PSTN_INTERNATIONAL", "OFFLINE_NEARBY"] },
+        "direction": { "type": "string", "enum": ["OUTGOING", "INCOMING", "MISSED"] },
+        "outcome": { "type": "string", "enum": ["COMPLETED", "MISSED", "DECLINED", "BUSY", "FAILED", "UNREACHABLE", "SUBSIDY_UNAVAILABLE"] },
+        "durationSeconds": { "type": "integer" },
+        "qualityLabel": { "type": "string" },
+        "subsidyCostUsd": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "peerName", "peerTarget", "callMode", "direction", "outcome", "durationSeconds", "createdAt"]
+    },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "Blocked Fee Call ID or phone number.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "blockedTarget": { "type": "string" },
+        "displayName": { "type": "string" },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "blockedTarget", "displayName", "createdAt"]
+    },
+    "CallSession": {
+      "title": "CallSession",
+      "description": "Real-time App-to-App WebRTC signaling session.",
+      "type": "object",
+      "properties": {
+        "callerUid": { "type": "string" },
+        "calleeUid": { "type": "string" },
+        "callerFeeCallId": { "type": "string" },
+        "calleeFeeCallId": { "type": "string" },
+        "callerName": { "type": "string" },
+        "calleeName": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "callMode": { "type": "string", "enum": ["APP_TO_APP"] },
+        "status": { "type": "string", "enum": ["RINGING", "ACCEPTED", "DECLINED", "ENDED", "MISSED", "BUSY"] },
+        "offerSdp": { "type": "string" },
+        "answerSdp": { "type": "string" },
+        "durationSeconds": { "type": "integer" },
+        "qualityScore": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["callerUid", "calleeUid", "callerFeeCallId", "calleeFeeCallId", "callerName", "calleeName", "participantUids", "callMode", "status", "createdAt", "updatedAt"]
+    },
+    "IceCandidate": {
+      "title": "IceCandidate",
+      "description": "WebRTC ICE candidate exchanged inside a call signaling session.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "sdpMid": { "type": "string" },
+        "sdpMLineIndex": { "type": "integer" },
+        "candidate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "participantUids", "sdpMid", "sdpMLineIndex", "candidate", "createdAt"]
+    },
+    "SpamReport": {
+      "title": "SpamReport",
+      "description": "Abuse and spam report submitted by a user.",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string" },
+        "targetIdentifier": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "REVIEWED", "RESOLVED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterUid", "targetIdentifier", "reason", "status", "createdAt"]
+    },
+    "SubsidyConfig": {
+      "title": "SubsidyConfig",
+      "description": "Centralized PSTN calling subsidy budget and availability status.",
+      "type": "object",
+      "properties": {
+        "pstnEnabled": { "type": "boolean" },
+        "internationalEnabled": { "type": "boolean" },
+        "dailyBudgetUsd": { "type": "number" },
+        "dailySpentUsd": { "type": "number" },
+        "monthlyBudgetUsd": { "type": "number" },
+        "monthlySpentUsd": { "type": "number" },
+        "perUserDailyMinuteCap": { "type": "integer" },
+        "activeProviderName": { "type": "string" },
+        "gatewayStatus": { "type": "string", "enum": ["NOT_CONFIGURED", "ONLINE", "DEGRADED", "PAUSED"] },
+        "fraudProtectionActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["pstnEnabled", "internationalEnabled", "dailyBudgetUsd", "dailySpentUsd", "monthlyBudgetUsd", "monthlySpentUsd", "perUserDailyMinuteCap", "activeProviderName", "gatewayStatus", "fraudProtectionActive", "updatedAt"]
+    },
+    "SponsorFunding": {
+      "title": "SponsorFunding",
+      "description": "Authorized sponsor contribution funding free user PSTN calls.",
+      "type": "object",
+      "properties": {
+        "sponsorName": { "type": "string" },
+        "pledgedAmountUsd": { "type": "number" },
+        "remainingAmountUsd": { "type": "number" },
+        "regionScope": { "type": "string" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sponsorName", "pledgedAmountUsd", "remainingAmountUsd", "regionScope", "active", "updatedAt"]
+    },
+    "TelecomProvider": {
+      "title": "TelecomProvider",
+      "description": "Authorized SIP trunk / telecom carrier status (credentials stay strictly server-side).",
+      "type": "object",
+      "properties": {
+        "providerName": { "type": "string" },
+        "protocol": { "type": "string", "enum": ["SIP_TLS", "FREESWITCH_ESL", "ASTERISK_ARI"] },
+        "regionCoverage": { "type": "string" },
+        "ratePerMinuteUsd": { "type": "number" },
+        "healthStatus": { "type": "string", "enum": ["UNCONFIGURED", "HEALTHY", "DEGRADED", "OFFLINE"] },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["providerName", "protocol", "regionCoverage", "ratePerMinuteUsd", "healthStatus", "active", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": { "schema": "UserProfile", "description": "Read-only self check for administrator role." },
+    "/users/{userId}": { "schema": "UserProfile", "description": "Private user profiles and call preferences." },
+    "/feecall_ids/{feeCallId}": { "schema": "FeeCallDirectory", "description": "Unique virtual Fee Call ID reservation directory." },
+    "/users/{userId}/contacts/{contactId}": { "schema": "Contact", "description": "User's saved contacts." },
+    "/users/{userId}/call_logs/{logId}": { "schema": "CallLog", "description": "User's call history logs." },
+    "/users/{userId}/blocked/{blockedId}": { "schema": "BlockedUser", "description": "User's blocked targets." },
+    "/calls/{callId}": { "schema": "CallSession", "description": "Real-time App-to-App WebRTC signaling sessions." },
+    "/calls/{callId}/candidates/{candidateId}": { "schema": "IceCandidate", "description": "WebRTC ICE candidates for signaling." },
+    "/spam_reports/{reportId}": { "schema": "SpamReport", "description": "User-submitted spam and abuse reports." },
+    "/system_config/{configId}": { "schema": "SubsidyConfig", "description": "Centralized PSTN subsidy configuration." },
+    "/sponsors/{sponsorId}": { "schema": "SponsorFunding", "description": "Admin-only sponsor funding ledger." },
+    "/telecom_providers/{providerId}": { "schema": "TelecomProvider", "description": "Admin-only SIP trunk/telecom carrier configs." }
+  }
+}

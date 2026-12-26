@@ -1,0 +1,214 @@
+name: Fee Call Android CI/CD
+
+on:
+  push:
+    branches: ["main", "master"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests-and-debug-build:
+    name: Test & Build Debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle (with caching)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
+      - name: Ensure gradlew is executable
+        run: chmod +x gradlew
+
+      - name: Prepare debug keystore for CI
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "${DEBUG_KEYSTORE_BASE64}" ]; then
+            printf '%s' "${DEBUG_KEYSTORE_BASE64}" | base64 -d > debug.keystore
+            echo "Loaded debug.keystore from DEBUG_KEYSTORE_BASE64 secret"
+          elif [ -f debug.keystore ]; then
+            echo "Using existing debug.keystore"
+          elif [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+            echo "Decoded debug.keystore.base64"
+          else
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            echo "Generated temporary CI debug.keystore (register its SHA-1 in Firebase if using Google Sign-In)"
+          fi
+
+      - name: Configure optional environment secrets
+        env:
+          TELECOM_GATEWAY_URL: ${{ secrets.TELECOM_GATEWAY_URL }}
+          STUN_TURN_URLS: ${{ secrets.STUN_TURN_URLS }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          touch .env
+          if [ -n "${TELECOM_GATEWAY_URL}" ]; then
+            printf 'TELECOM_GATEWAY_URL=%s\n' "${TELECOM_GATEWAY_URL}" >> .env
+          fi
+          if [ -n "${STUN_TURN_URLS}" ]; then
+            printf 'STUN_TURN_URLS=%s\n' "${STUN_TURN_URLS}" >> .env
+          fi
+          if [ -n "${GOOGLE_SERVICES_JSON_BASE64}" ] && [ ! -f app/google-services.json ]; then
+            printf '%s' "${GOOGLE_SERVICES_JSON_BASE64}" | base64 -d > app/google-services.json
+          fi
+
+      - name: Run local JVM / Robolectric unit tests
+        run: ./gradlew :app:testDebugUnitTest --stacktrace
+
+      - name: Upload unit test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Build Debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Verify app-debug.apk artifact
+        run: |
+          test -f app/build/outputs/apk/debug/app-debug.apk
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
+          sha256sum app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: fee-call-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Clean up temporary files
+        if: always()
+        run: rm -f .env
+
+  firestore-rules-check:
+    name: Verify Firestore Security Rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (required for Firestore emulator)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Firebase CLI and rules test package
+        run: |
+          npm install --no-save firebase-tools @firebase/rules-unit-testing
+
+      - name: Run Firestore security rules tests
+        run: |
+          npx firebase emulators:exec --only firestore --project demo-no-project "node --test firestore.test.js"
+
+      - name: Clean up emulator logs
+        if: always()
+        run: rm -f firestore-debug.log firebase-debug.log
+
+  release-aab:
+    name: Build Signed Release AAB
+    needs: [unit-tests-and-debug-build, firestore-rules-check]
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle (with caching)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
+      - name: Ensure gradlew is executable
+        run: chmod +x gradlew
+
+      - name: Decode release signing keystore and config
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          TELECOM_GATEWAY_URL: ${{ secrets.TELECOM_GATEWAY_URL }}
+          STUN_TURN_URLS: ${{ secrets.STUN_TURN_URLS }}
+        run: |
+          if [ -z "${RELEASE_KEYSTORE_BASE64}" ]; then
+            echo "::error::RELEASE_KEYSTORE_BASE64 secret is required to build a signed release AAB."
+            exit 1
+          fi
+          printf '%s' "${RELEASE_KEYSTORE_BASE64}" | base64 -d > "${RUNNER_TEMP}/upload-key.jks"
+          if [ -n "${GOOGLE_SERVICES_JSON_BASE64}" ]; then
+            printf '%s' "${GOOGLE_SERVICES_JSON_BASE64}" | base64 -d > app/google-services.json
+          fi
+          touch .env
+          if [ -n "${TELECOM_GATEWAY_URL}" ]; then
+            printf 'TELECOM_GATEWAY_URL=%s\n' "${TELECOM_GATEWAY_URL}" >> .env
+          fi
+          if [ -n "${STUN_TURN_URLS}" ]; then
+            printf 'STUN_TURN_URLS=%s\n' "${STUN_TURN_URLS}" >> .env
+          fi
+
+      - name: Build Signed Release AAB
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/upload-key.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew :app:bundleRelease --stacktrace
+
+      - name: Upload Release AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: fee-call-release-aab
+          path: app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Clean up signing secrets and temp files
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/upload-key.jks" .env
