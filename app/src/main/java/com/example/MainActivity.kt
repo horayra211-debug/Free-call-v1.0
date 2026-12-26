@@ -27,9 +27,11 @@ import androidx.compose.material.icons.rounded.Dialpad
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,6 +54,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.auth.attemptAutoSignIn
 import com.example.auth.authStateFlow
+import com.example.auth.getFirebaseAuthOrNull
+import com.example.auth.getFirebaseFirestoreOrNull
+import com.example.auth.isFirebaseAvailable
 import com.example.auth.performSignOut
 import com.example.calling.CallAudioManager
 import com.example.calling.NearbyMeshEngine
@@ -60,6 +67,7 @@ import com.example.model.UserProfile
 import com.example.telecom.TelecomGatewayClient
 import com.example.ui.components.DockNavItem
 import com.example.ui.components.FloatingGlassBottomDock
+import com.example.ui.components.GlassCard
 import com.example.ui.components.LiquidGlassBackdrop
 import com.example.ui.screens.AdminSubsidyDashboardScreen
 import com.example.ui.screens.AppToAppCallingScreen
@@ -78,11 +86,12 @@ import com.example.ui.screens.SmartDialerScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.WelcomeScreen
 import com.example.ui.theme.FeeCallTheme
+import com.example.ui.theme.LocalGlassPalette
+import com.example.util.PhoneFormatter
 import com.example.viewmodel.FeeCallViewModel
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 private const val ROUTE_HOME = "home"
@@ -124,16 +133,23 @@ private fun FeeCallRootApp() {
     val themeMode by themePrefs.themeMode.collectAsStateWithLifecycle(initialValue = "DARK")
     val hasSeenWelcome by themePrefs.hasSeenWelcome.collectAsStateWithLifecycle(initialValue = false)
 
-    val auth = remember { Firebase.auth }
-    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val firebaseReady = remember(context) { isFirebaseAvailable(context) }
+    val auth = remember(firebaseReady) { if (firebaseReady) getFirebaseAuthOrNull(context) else null }
+    val authStateFlow = remember(auth) { auth?.authStateFlow() ?: flowOf<FirebaseUser?>(null) }
+    val currentUser by authStateFlow.collectAsStateWithLifecycle(initialValue = auth?.currentUser)
+    val credentialManager = remember(context) {
+        runCatching { CredentialManager.create(context) }.getOrNull()
+    }
 
     var showSplash by remember { mutableStateOf(true) }
     var welcomeCompleted by remember { mutableStateOf(false) }
+    var showOfflineNearby by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(auth) {
         delay(1000L)
-        if (auth.currentUser == null) {
+        if (auth == null) {
+            showSplash = false
+        } else if (auth.currentUser == null) {
             attemptAutoSignIn(
                 context = context,
                 credentialManager = credentialManager,
@@ -149,6 +165,9 @@ private fun FeeCallRootApp() {
     FeeCallTheme(themeMode = themeMode) {
         when {
             showSplash -> SplashScreen()
+            showOfflineNearby -> StandaloneOfflineNearbyHost(
+                onBack = { showOfflineNearby = false }
+            )
             currentUser == null -> {
                 if (!hasSeenWelcome && !welcomeCompleted) {
                     WelcomeScreen(
@@ -158,11 +177,15 @@ private fun FeeCallRootApp() {
                         }
                     )
                 } else {
-                    AuthLoginScreen(onAuthSuccess = { })
+                    AuthLoginScreen(
+                        onAuthSuccess = { },
+                        firebaseConfigured = auth != null,
+                        onOpenOfflineNearby = { showOfflineNearby = true }
+                    )
                 }
             }
             else -> {
-                val uid = currentUser!!.uid
+                val uid = currentUser?.uid.orEmpty()
                 key(uid) {
                     AuthenticatedFeeCallShell(
                         currentUserId = uid,
@@ -181,12 +204,84 @@ private fun FeeCallRootApp() {
 }
 
 @Composable
+private fun StandaloneOfflineNearbyHost(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val nearbyEngine = remember(context) { NearbyMeshEngine(context) }
+    val localFeeCallId = remember { PhoneFormatter.generateRandomFeeCallId() }
+    val isScanning by nearbyEngine.isScanning.collectAsStateWithLifecycle()
+    val isAdvertising by nearbyEngine.isAdvertising.collectAsStateWithLifecycle()
+    val statusText by nearbyEngine.statusText.collectAsStateWithLifecycle()
+    val peers by nearbyEngine.discoveredPeers.collectAsStateWithLifecycle()
+
+    LiquidGlassBackdrop {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            OfflineNearbyCallingScreen(
+                localFeeCallId = localFeeCallId,
+                isScanning = isScanning,
+                isAdvertising = isAdvertising,
+                statusText = statusText,
+                peers = peers,
+                onStartScan = { nearbyEngine.startDiscovery(localFeeCallId) },
+                onStopScan = { nearbyEngine.stopDiscovery() },
+                onToggleBeacon = { enable -> nearbyEngine.toggleAdvertising(localFeeCallId, enable) },
+                onCallPeer = { peer ->
+                    if (peer.hostAddress.isNotBlank()) {
+                        nearbyEngine.startLocalP2pAudio(scope, peer.hostAddress)
+                    } else {
+                        nearbyEngine.connectWifiDirectPeer(peer) { success, _, hostIp ->
+                            if (success && hostIp.isNotBlank()) {
+                                nearbyEngine.startLocalP2pAudio(scope, hostIp)
+                            }
+                        }
+                    }
+                },
+                onBack = {
+                    nearbyEngine.disconnectAll()
+                    onBack()
+                }
+            )
+        }
+    }
+}
+
+@Composable
 private fun AuthenticatedFeeCallShell(
     currentUserId: String,
     themeMode: String,
     onSelectTheme: (String) -> Unit,
     onSignOut: () -> Unit
 ) {
+    val context = LocalContext.current
+    val db = remember(context) { getFirebaseFirestoreOrNull(context) }
+    if (db == null) {
+        val palette = LocalGlassPalette.current
+        LiquidGlassBackdrop {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                GlassCard(elevated = true, contentPadding = 24.dp) {
+                    Text(
+                        text = "Cloud database is unavailable in this build. Please verify Firebase configuration (google-services.json and firestore_database_id).",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = palette.mutedText,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+        return
+    }
+
     val vm: FeeCallViewModel = viewModel(
         key = currentUserId,
         factory = viewModelFactory {
@@ -194,8 +289,6 @@ private fun AuthenticatedFeeCallShell(
                 val app = checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY missing from CreationExtras"
                 }
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
                 val repo = FeeCallRepository(db)
                 val audioManager = CallAudioManager(app)
                 val nearbyEngine = NearbyMeshEngine(app)
@@ -242,7 +335,6 @@ private fun AuthenticatedFeeCallShell(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val uiScope = rememberCoroutineScope()
-    val context = LocalContext.current
     var pendingCallAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     val micPermissionLauncher = rememberLauncherForActivityResult(

@@ -69,10 +69,18 @@ class NearbyMeshEngine(context: Context) {
     private val random = SecureRandom()
 
     init {
-        val btAdapter = (appContext.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
-        _bluetoothAvailable.value = btAdapter?.isEnabled == true
-        val wifiP2p = appContext.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager
-        _wifiDirectAvailable.value = wifiP2p != null
+        try {
+            val btAdapter = (appContext.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+            _bluetoothAvailable.value = btAdapter?.isEnabled == true
+        } catch (_: Exception) {
+            _bluetoothAvailable.value = false
+        }
+        try {
+            val wifiP2p = appContext.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager
+            _wifiDirectAvailable.value = wifiP2p != null
+        } catch (_: Exception) {
+            _wifiDirectAvailable.value = false
+        }
     }
 
     @SuppressLint("MissingPermission")

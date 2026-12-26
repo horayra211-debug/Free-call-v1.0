@@ -33,7 +33,7 @@ data class NetworkQualitySnapshot(
 
 class CallAudioManager(private val context: Context) {
     private val appContext = context.applicationContext
-    private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val callsChannelId = "feecall_voice_calls"
     private val missedChannelId = "feecall_missed_calls"
 
@@ -43,34 +43,42 @@ class CallAudioManager(private val context: Context) {
 
     private fun createNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = appContext.getSystemService(NotificationManager::class.java) ?: return
-            val incomingChannel = NotificationChannel(
-                callsChannelId,
-                appContext.getString(R.string.notification_channel_calls),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = appContext.getString(R.string.notification_channel_calls_desc)
-                enableVibration(true)
+            try {
+                val manager = appContext.getSystemService(NotificationManager::class.java) ?: return
+                val incomingChannel = NotificationChannel(
+                    callsChannelId,
+                    appContext.getString(R.string.notification_channel_calls),
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = appContext.getString(R.string.notification_channel_calls_desc)
+                    enableVibration(true)
+                }
+                val missedChannel = NotificationChannel(
+                    missedChannelId,
+                    "Missed Calls",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                ).apply {
+                    description = "Alerts when you miss an incoming Fee Call"
+                    enableVibration(true)
+                }
+                manager.createNotificationChannel(incomingChannel)
+                manager.createNotificationChannel(missedChannel)
+            } catch (_: Exception) {
+                // Ignore vendor-specific notification service restrictions during initialization
             }
-            val missedChannel = NotificationChannel(
-                missedChannelId,
-                "Missed Calls",
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = "Alerts when you miss an incoming Fee Call"
-                enableVibration(true)
-            }
-            manager.createNotificationChannel(incomingChannel)
-            manager.createNotificationChannel(missedChannel)
         }
     }
 
     fun applyVoiceCallAudioMode(inCall: Boolean) {
-        audioManager.mode = if (inCall) AudioManager.MODE_IN_COMMUNICATION else AudioManager.MODE_NORMAL
-        if (!inCall) {
-            @Suppress("DEPRECATION")
-            audioManager.isSpeakerphoneOn = false
-            audioManager.isMicrophoneMute = false
+        try {
+            val am = audioManager ?: return
+            am.mode = if (inCall) AudioManager.MODE_IN_COMMUNICATION else AudioManager.MODE_NORMAL
+            if (!inCall) {
+                @Suppress("DEPRECATION")
+                am.isSpeakerphoneOn = false
+                am.isMicrophoneMute = false
+            }
+        } catch (_: SecurityException) {
         }
     }
 
@@ -83,26 +91,33 @@ class CallAudioManager(private val context: Context) {
     }
 
     fun setMicrophoneMuted(muted: Boolean) {
-        audioManager.isMicrophoneMute = muted
+        try {
+            audioManager?.isMicrophoneMute = muted
+        } catch (_: SecurityException) {
+        }
     }
 
     fun setSpeakerphone(enabled: Boolean) {
-        @Suppress("DEPRECATION")
-        audioManager.isSpeakerphoneOn = enabled
+        try {
+            @Suppress("DEPRECATION")
+            audioManager?.isSpeakerphoneOn = enabled
+        } catch (_: SecurityException) {
+        }
     }
 
     fun setBluetoothSco(enabled: Boolean) {
+        val am = audioManager ?: return
         try {
             if (enabled) {
                 @Suppress("DEPRECATION")
-                audioManager.startBluetoothSco()
+                am.startBluetoothSco()
                 @Suppress("DEPRECATION")
-                audioManager.isBluetoothScoOn = true
+                am.isBluetoothScoOn = true
             } else {
                 @Suppress("DEPRECATION")
-                audioManager.isBluetoothScoOn = false
+                am.isBluetoothScoOn = false
                 @Suppress("DEPRECATION")
-                audioManager.stopBluetoothSco()
+                am.stopBluetoothSco()
             }
         } catch (_: SecurityException) {
             // Ignored if BLUETOOTH_CONNECT not granted

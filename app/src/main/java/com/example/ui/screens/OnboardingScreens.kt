@@ -277,11 +277,15 @@ private fun FeatureRowCard(
 
 @Composable
 fun AuthLoginScreen(
-    onAuthSuccess: () -> Unit
+    onAuthSuccess: () -> Unit,
+    firebaseConfigured: Boolean = true,
+    onOpenOfflineNearby: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) {
+        runCatching { CredentialManager.create(context) }.getOrNull()
+    }
     val palette = LocalGlassPalette.current
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -291,7 +295,8 @@ fun AuthLoginScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 24.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 16.dp),
             contentAlignment = Alignment.Center
         ) {
             GlassCard(
@@ -352,6 +357,31 @@ fun AuthLoginScreen(
                         }
                     }
 
+                    if (!firebaseConfigured) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        GlassCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("firebase_missing_notice"),
+                            borderColor = palette.accentAmber.copy(alpha = 0.6f),
+                            contentPadding = 14.dp,
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = "Cloud Setup Required",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = palette.accentAmber
+                                )
+                                Text(
+                                    text = "This build does not include google-services.json. Add GOOGLE_SERVICES_JSON_BASE64 in GitHub Secrets and rebuild to enable Google Sign-In and online calling.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.mutedText
+                                )
+                            }
+                        }
+                    }
+
                     if (errorMessage != null) {
                         Spacer(modifier = Modifier.height(14.dp))
                         Text(
@@ -372,6 +402,7 @@ fun AuthLoginScreen(
                         GlassPillButton(
                             text = "Sign in with Google",
                             icon = Icons.Rounded.VerifiedUser,
+                            enabled = firebaseConfigured,
                             testTag = "google_sign_in_button",
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
@@ -396,6 +427,18 @@ fun AuthLoginScreen(
                             }
                         )
                     }
+
+                    if (!firebaseConfigured && onOpenOfflineNearby != null) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        GlassPillButton(
+                            text = "Open Offline Nearby Calling",
+                            icon = Icons.Rounded.Bluetooth,
+                            testTag = "open_offline_nearby_button",
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = onOpenOfflineNearby
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
                         text = "Protected by Firebase Authentication & zero-trust access rules.",
